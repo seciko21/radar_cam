@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor de Radar y Cámara en Tiempo Real</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f4f9; }
+        .container { display: flex; max-width: 1200px; margin: 0 auto; gap: 20px; }
+        .video-panel { flex: 2; background-color: #000; padding: 10px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); }
+        .data-panel { flex: 1; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); text-align: center; }
+        #videoFeed { width: 100%; height: auto; border-radius: 4px; }
+        #speedDisplay { font-size: 4em; font-weight: bold; color: #e74c3c; margin: 20px 0; }
+        .label { font-size: 1.2em; color: #555; }
+    </style>
+</head>
+<body>
+
+    <header style="margin-bottom: 20px;">
+        <h1>Sistema de Monitoreo de Velocidad</h1>
+        <p><a href="/captures">Ver Historial de Capturas</a></p>
+    </header>
+
+    <div class="container">
+        <div class="video-panel">
+            <h2>Video en Vivo</h2>
+            <img id="videoFeed" src="{{ url_for('video_feed') }}" alt="Video Stream de la Cámara" onerror="this.src='/static/error_video.png';">
+        </div>
+
+        <div class="data-panel">
+            <h2>Velocidad Detectada</h2>
+            <div class="label">Última lectura:</div>
+            <div id="speedDisplay">--</div>
+            <div class="label">Km/h</div>
+            <p id="wsStatus" style="font-size: 0.9em; color: gray;">Estado: Conectando...</p>
+        </div>
+    </div>
+
+    <script>
+        // 🚨 Configura la dirección del servidor WebSocket
+        // Usamos 'ws://' y el puerto 5678, que es el puerto expuesto por Docker
+        const WS_URL = 'ws://' + window.location.hostname + ':5678';
+        const speedDisplay = document.getElementById('speedDisplay');
+        const wsStatus = document.getElementById('wsStatus');
+        
+        function connectWebSocket() {
+            const websocket = new WebSocket(WS_URL);
+
+            websocket.onopen = function(event) {
+                console.log("WebSocket conectado.");
+                wsStatus.textContent = "Estado: Conectado";
+                wsStatus.style.color = '#27ae60'; // Verde
+            };
+
+            websocket.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.speed !== undefined) {
+                        speedDisplay.textContent = data.speed;
+                        console.log("Velocidad recibida:", data.speed);
+                    }
+                } catch (e) {
+                    console.error("Error al parsear datos JSON:", e);
+                }
+            };
+
+            websocket.onclose = function(event) {
+                console.log("WebSocket desconectado. Reintentando en 3 segundos...", event.reason);
+                wsStatus.textContent = "Estado: Desconectado. Reintentando...";
+                wsStatus.style.color = '#f39c12'; // Naranja
+                // Intenta reconectar después de un breve retraso
+                setTimeout(connectWebSocket, 3000); 
+            };
+
+            websocket.onerror = function(error) {
+                console.error("WebSocket Error:", error);
+                // La función onclose se encargará del reintento
+            };
+        }
+
+        // Iniciar la conexión cuando la página carga
+        document.addEventListener('DOMContentLoaded', connectWebSocket);
+    </script>
+
+</body>
+</html>

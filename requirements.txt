@@ -1,0 +1,7 @@
+flask
+opencv-python-headless # Uso de la versión 'headless' para entornos sin GUI
+numpy
+psycopg2-binary
+websockets
+python-socketio
+pathlib

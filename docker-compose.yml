@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  # Servicio de la Base de Datos PostgreSQL
+  db:
+    image: postgres:14-alpine
+    container_name: postgres_db
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mysecretpassword # ¡ADVERTENCIA: Usar un password seguro en producción!
+    ports:
+      - "5432:5432"
+    volumes:
+      # Persistencia de los datos de la base de datos
+      - postgres_data:/var/lib/postgresql/data/
+
+  # Servicio de la Aplicación (Flask, OpenCV, Radar)
+  app:
+    build:
+      context: . # Usa el Dockerfile en el directorio actual
+      dockerfile: Dockerfile
+    container_name: radar_app
+    ports:
+      - "5000:5000" # Acceso a la interfaz web Flask
+      - "5678:5678" # Acceso al servidor WebSockets
+    volumes:
+      # Montar el directorio de capturas en el host para persistencia
+      - captures_data:/app/captures
+      # Montar el código fuente, útil durante el desarrollo
+      # - .:/app 
+    depends_on:
+      - db # Asegura que la DB se inicie antes que la aplicación
+    # Reinicia si la app falla, ayuda a reconectar la DB
+    restart: always
+
+    # IMPORTANTE: Configuración de RED
+    # La aplicación necesita acceder a la cámara y al radar que están fuera de Docker.
+    # network_mode: "host" (opcional) es más sencillo para acceder a dispositivos externos, 
+    # pero expone todos los puertos. Usaremos la configuración estándar.
+    
+    # Si la cámara y el radar están en la misma red que Docker, puedes
+    # necesitar el parámetro --net=host si encuentras problemas de red.
+    # En un entorno de producción, asegúrate de que la red de Docker puede acceder a 192.168.2.143
+    # Esto a veces requiere configurar un modo de red especial o usar 'host'.
+
+
+volumes:
+  postgres_data:
+  captures_data:
